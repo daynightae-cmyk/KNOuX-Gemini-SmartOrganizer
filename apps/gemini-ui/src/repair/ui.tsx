@@ -14,7 +14,7 @@ import {
   Terminal,
   XCircle,
 } from 'lucide-react';
-import type { RepairPlanItem, RepairSnapshot, RepairToolId } from '../../shared/native-contracts';
+import type { RepairExecutionReceipt, RepairPlanItem, RepairSnapshot, RepairToolId } from '../../shared/native-contracts';
 import type { RepairLocale } from './catalog';
 import { RISK_META, STATE_META, TOOL_BY_ID, GUIDED_STEPS, toolLabel } from './catalog';
 import type { RepairController } from './useRepair';
@@ -267,5 +267,81 @@ export function SafetyNote({ locale, children, tone = 'warn' }: { locale: Repair
         ? t(locale, 'High-risk administrative action. Execution is not available in Mission 11.', 'إجراء إداري عالي الخطورة. التنفيذ غير متاح في المهمة 11.')
         : t(locale, 'Read-only evidence. Nothing on this machine is changed.', 'أدلة للقراءة فقط. لا يُغيَّر أي شيء على هذا الجهاز.'))}</div>
     </div>
+  );
+}
+
+export function RepairExecutionStrip({
+  locale,
+  controller,
+  toolId,
+  snapshot,
+}: {
+  locale: RepairLocale;
+  controller: RepairController;
+  toolId: RepairToolId;
+  snapshot: RepairSnapshot;
+}) {
+  const elevated = snapshot.identity.isAdmin === true;
+  const plan = controller.executionPlan;
+  const result = controller.execution;
+  const busy = controller.executionBusy;
+
+  const startPlan = () => void controller.applyExecutionPlan([toolId]);
+  const runPlan = () => { if (plan) void controller.executePlan(plan.id, plan.planHash); };
+
+  const statusChip = (item: RepairExecutionReceipt['items'][number]) => (
+    <Chip tone={item.status === 'completed' ? 'good' : item.status === 'failed' ? 'bad' : item.status === 'running' ? 'warn' : 'muted'}>{item.status}</Chip>
+  );
+
+  if (result) {
+    return (
+      <Panel className="rep-execution-strip" title={t(locale, 'Execution result', 'نتيجة التنفيذ')} icon={Terminal} actions={
+        <button type="button" className="sys-btn sys-btn-quiet" onClick={controller.clearExecution}>{t(locale, 'Clear result', 'مسح النتيجة')}</button>
+      }>
+        {result.items.map((item) => (
+          <div key={item.toolId} className="rep-execution-item">
+            <div className="rep-execution-item-head">
+              <strong>{item.display}</strong>
+              {statusChip(item)}
+            </div>
+            {item.exitCode != null && <span className="rep-execution-meta">{t(locale, 'Exit code', 'رمز الخروج')}: {item.exitCode}</span>}
+            {item.durationMs != null && <span className="rep-execution-meta">{t(locale, 'Duration', 'المدة')}: {item.durationMs} ms</span>}
+            {item.timedOut && <span className="rep-execution-meta is-bad">{t(locale, 'Timed out', 'انتهت المهلة')}</span>}
+            {item.verification && (
+              <span className="rep-execution-meta">{t(locale, 'Verification', 'التحقق')}: {item.verification.verdict}{item.verification.detail ? ` — ${item.verification.detail}` : ''}</span>
+            )}
+            {item.error && <span className="rep-execution-meta is-bad">{item.error}</span>}
+            {item.tail && <pre className="rep-execution-tail">{item.tail}</pre>}
+          </div>
+        ))}
+        <p className="rep-execution-summary">{result.status === 'completed'
+          ? t(locale, 'Every approved command completed with independent read-only verification.', 'اكتمل كل أمر معتمد مع التحقق المستقل للقراءة فقط.')
+          : t(locale, 'Execution finished with status {{status}}.', 'انتهى التنفيذ بالحالة {{status}}.').replace('{{status}}', result.status)}</p>
+      </Panel>
+    );
+  }
+
+  return (
+    <Panel className="rep-execution-strip" title={t(locale, 'Run the fixed native command', 'نفذ الأمر الأصلي الثابت')} icon={Terminal}>
+      <p className="rep-execution-intro">{t(locale, 'One fixed command per tool. An elevated KNOuX session is required. Results are verified by an independent read-only command and stored in an encrypted local receipt.', 'أمر ثابت لكل أداة. مطلوب جلسة KNOuX مرتفعة الصلاحيات. تُحقق النتائج بأمر مستقل للقراءة فقط وتُحفظ في إيصال محلي مشفر.')}</p>
+      {!plan ? (
+        <button type="button" className="sys-btn sys-btn-primary" disabled={!elevated || busy} onClick={startPlan} aria-disabled={!elevated || busy}>
+          <ShieldAlert aria-hidden="true" />
+          {elevated ? t(locale, 'Plan this execution', 'خطط هذا التنفيذ') : t(locale, 'Elevate KNOuX first', 'رفع KNOuX أولًا')}
+        </button>
+      ) : (
+        <>
+          <div className="rep-plan-summary">{plan.items.map((item) => item.display).join(' → ')}</div>
+          <div className="rep-execution-actions">
+            <button type="button" className="sys-btn sys-btn-primary" disabled={!elevated || busy} onClick={runPlan} aria-disabled={!elevated || busy}>
+              <Terminal aria-hidden="true" />
+              {elevated ? t(locale, 'Approve & run', 'الموافقة والتنفيذ') : t(locale, 'Elevate KNOuX first', 'رفع KNOuX أولًا')}
+            </button>
+            <button type="button" className="sys-btn sys-btn-quiet" onClick={controller.clearExecution}>{t(locale, 'Cancel', 'إلغاء')}</button>
+          </div>
+          {!elevated && <p className="rep-execution-note is-warn">{t(locale, 'This repair requires an elevated KNOuX session. Relaunch as administrator; no automatic UAC is attempted.', 'هذا الإصلاح يتطلب جلسة KNOuX مرتفعة الصلاحيات. أعد التشغيل كمسؤول؛ لا تُجرى محاولة رفع تلقائية.')}</p>}
+        </>
+      )}
+    </Panel>
   );
 }

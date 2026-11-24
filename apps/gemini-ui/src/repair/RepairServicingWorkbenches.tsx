@@ -23,6 +23,7 @@ import {
   CommandPreview,
   GuidedSequence,
   PlanDock,
+  RepairExecutionStrip,
   SafetyNote,
   RepairToolFrame,
   EvidenceRows,
@@ -124,6 +125,7 @@ export function ComponentCheckWorkbench(props: RepairWorkbenchProps) {
           <PrerequisiteList locale={locale} item={planItem} />
         </Panel>
         <PlanDock locale={locale} controller={props.controller} toolId={props.toolId} />
+      <RepairExecutionStrip locale={locale} controller={props.controller} toolId={props.toolId} snapshot={snapshot} />
       </div>
     </RepairToolFrame>
   );
@@ -218,6 +220,7 @@ export function ComponentScanWorkbench(props: RepairWorkbenchProps) {
 
       <CommandPreview locale={locale} snapshot={snapshot} toolId={props.toolId} />
       <PlanDock locale={locale} controller={props.controller} toolId={props.toolId} />
+      <RepairExecutionStrip locale={locale} controller={props.controller} toolId={props.toolId} snapshot={snapshot} />
       <SafetyNote locale={locale} />
     </RepairToolFrame>
   );
@@ -282,6 +285,7 @@ export function ComponentRestoreWorkbench(props: RepairWorkbenchProps) {
       <GuidedSequence locale={locale} />
       <CommandPreview locale={locale} snapshot={snapshot} toolId={props.toolId} />
       <PlanDock locale={locale} controller={props.controller} toolId={props.toolId} />
+      <RepairExecutionStrip locale={locale} controller={props.controller} toolId={props.toolId} snapshot={snapshot} />
     </RepairToolFrame>
   );
 }
@@ -363,6 +367,7 @@ export function FilesVerifyWorkbench(props: RepairWorkbenchProps) {
 
       <CommandPreview locale={locale} snapshot={snapshot} toolId={props.toolId} />
       <PlanDock locale={locale} controller={props.controller} toolId={props.toolId} />
+      <RepairExecutionStrip locale={locale} controller={props.controller} toolId={props.toolId} snapshot={snapshot} />
     </RepairToolFrame>
   );
 }
@@ -415,6 +420,7 @@ export function FilesRepairWorkbench(props: RepairWorkbenchProps) {
       <CommandPreview locale={locale} snapshot={snapshot} toolId={props.toolId} />
       <GuidedSequence locale={locale} />
       <PlanDock locale={locale} controller={props.controller} toolId={props.toolId} />
+      <RepairExecutionStrip locale={locale} controller={props.controller} toolId={props.toolId} snapshot={snapshot} />
       <SafetyNote locale={locale} tone="bad" />
     </RepairToolFrame>
   );

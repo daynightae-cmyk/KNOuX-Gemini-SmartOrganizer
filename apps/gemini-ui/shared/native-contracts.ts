@@ -3606,11 +3606,86 @@ export interface AppsShellApi {
   appUninstallPlan: (request: { appId: string }) => Promise<NativeEnvelope<AppUninstallPlan>>;
   appUninstallApply: (request: { planId: string; planHash: string; approved: boolean }) => Promise<NativeEnvelope<AppUninstallReceipt>>;
   appUninstallReceipts: () => Promise<NativeEnvelope<AppUninstallReceipt[]>>;
+  repairExecutePlan: (request: { toolIds: string[] }) => Promise<NativeEnvelope<RepairExecutionPlan>>;
+  repairExecuteApply: (request: { planId: string; planHash: string; approved: boolean }) => Promise<NativeEnvelope<RepairExecutionReceipt>>;
+  repairExecuteReceipts: () => Promise<NativeEnvelope<RepairExecutionReceipts>>;
+}
+
+/**
+ * Repair execution v1 - fixed, consent-gated native servicing commands.
+ * Commands are fixed tool id → fixed executable → fixed typed argument vector.
+ * The user cannot supply an executable, path, shell or arbitrary argument.
+ */
+export type RepairExecutionToolId =
+  | 'repair-component-check'
+  | 'repair-component-scan'
+  | 'repair-component-restore'
+  | 'repair-files-verify'
+  | 'repair-files-repair'
+  | 'repair-dns-flush'
+  | 'repair-winsock-reset'
+  | 'repair-tcpip-reset'
+  | 'repair-update-reset';
+
+export interface RepairExecutionItem {
+  toolId: string;
+  labelEn: string;
+  labelAr: string;
+  display: string;
+  risk: string;
+  elevationRequired: boolean;
+  rebootRequired: boolean;
+  timeoutMs: number;
+}
+
+export interface RepairExecutionPlan {
+  id: string;
+  planHash: string;
+  mode: 'execute';
+  createdAt: number;
+  expiresAt: number;
+  total: number;
+  items: RepairExecutionItem[];
+  elevation: { required: boolean; isAdmin: boolean | null; method: string };
+  rebootExpected: boolean;
+  execution: { available: boolean; mode: string; cancellable: boolean };
+}
+
+export interface RepairExecutionReceiptItem {
+  toolId: string;
+  status: 'pending' | 'running' | 'completed' | 'failed';
+  display: string;
+  exitCode: number | null;
+  durationMs: number | null;
+  timedOut: boolean;
+  outputDigest: string | null;
+  tail: string;
+  verification: { kind: string; ok: boolean | null; verdict: string; detail: string; measured: Record<string, unknown> } | null;
+  error: string | null;
+}
+
+export interface RepairExecutionReceipt {
+  id: string;
+  kind: 'repair-execution-v1';
+  status: 'prepared' | 'running' | 'completed' | 'partial' | 'failed' | 'uncertain';
+  planHash: string;
+  toolIds: string[];
+  elevation: { required: boolean; isAdmin: boolean | null; method: string };
+  reboot: { before: boolean | null; after: boolean | null };
+  startedAt: string;
+  updatedAt: string;
+  error: string | null;
+  cancellable: boolean;
+  items: RepairExecutionReceiptItem[];
+}
+
+export interface RepairExecutionReceipts {
+  items: RepairExecutionReceipt[];
 }
 
 /**
  * Operations v1 - fixed live-operation endpoints.
- * Exposes cross-domain operations: vault, startup, services, automation, and app-uninstall.
+ * Exposes cross-domain operations: vault, startup, services, automation, app-uninstall, and repair.
  */
 export interface OperationsShellApi {
   contractVersion: number;

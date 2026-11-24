@@ -6,6 +6,9 @@ import {
   NATIVE_CONTRACT_VERSION,
   type NativeEnvelope,
   type RepairCapabilities,
+  type RepairExecutionPlan,
+  type RepairExecutionReceipt,
+  type RepairExecutionReceipts,
   type RepairJournalEntry,
   type RepairPlan,
   type RepairReport,
@@ -92,4 +95,33 @@ export async function openRepairSettings(
   const api = getRepairShell();
   if (!api) return null;
   return assertEnvelope(await api.openSettings(target), 'repair.settings.open');
+}
+
+function assertOperationsApi(): { repairExecutePlan: (...a: unknown[]) => Promise<NativeEnvelope<RepairExecutionPlan>>; repairExecuteApply: (...a: unknown[]) => Promise<NativeEnvelope<RepairExecutionReceipt>>; repairExecuteReceipts: () => Promise<NativeEnvelope<RepairExecutionReceipts>> } | null {
+  if (typeof window === 'undefined') return null;
+  const api = (window as unknown as { knouxOperationsV1?: unknown }).knouxOperationsV1 as { repairExecutePlan: unknown; repairExecuteApply: unknown; repairExecuteReceipts: unknown } | undefined;
+  if (!api || typeof api.repairExecutePlan !== 'function' || typeof api.repairExecuteApply !== 'function' || typeof api.repairExecuteReceipts !== 'function') return null;
+  return api as { repairExecutePlan: (...a: unknown[]) => Promise<NativeEnvelope<RepairExecutionPlan>>; repairExecuteApply: (...a: unknown[]) => Promise<NativeEnvelope<RepairExecutionReceipt>>; repairExecuteReceipts: () => Promise<NativeEnvelope<RepairExecutionReceipts>> };
+}
+
+export async function repairExecutePlan(toolIds: string[]): Promise<NativeEnvelope<RepairExecutionPlan> | null> {
+  const api = assertOperationsApi();
+  if (!api) return null;
+  return assertEnvelope(await api.repairExecutePlan({ toolIds }), 'repair.executePlan');
+}
+
+export async function repairExecuteApply(request: {
+  planId: string;
+  planHash: string;
+  approved: boolean;
+}): Promise<NativeEnvelope<RepairExecutionReceipt> | null> {
+  const api = assertOperationsApi();
+  if (!api) return null;
+  return assertEnvelope(await api.repairExecuteApply(request), 'repair.executeApply');
+}
+
+export async function repairExecuteReceipts(): Promise<NativeEnvelope<RepairExecutionReceipts> | null> {
+  const api = assertOperationsApi();
+  if (!api) return null;
+  return assertEnvelope(await api.repairExecuteReceipts(), 'repair.executeReceipts');
 }

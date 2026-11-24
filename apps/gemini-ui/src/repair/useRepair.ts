@@ -1,12 +1,17 @@
 /**
- * Recovery Lab controller - measured only (Mission 11).
+ * Recovery Lab controller (Mission 11 activation).
  *
- * Six read-only stages. No DISM/SFC/netsh/service/restore execution exists in
- * this controller; plans are immutable previews and the journal is local.
+ * Six read-only measured stages plus a consent-gated native execution layer:
+ * fixed tool id -> fixed executable -> fixed typed argument vector, encrypted
+ * receipts and independent read-only verification. Execution is opt-in per
+ * plan and requires an elevated KNOuX session.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
   RepairCapabilities,
+  RepairExecutionPlan,
+  RepairExecutionReceipt,
+  RepairExecutionReceipts,
   RepairJournalEntry,
   RepairPlan,
   RepairReport,
@@ -23,6 +28,9 @@ import {
   loadRepairSnapshot,
   openRepairSettings,
   readRepairStatus,
+  repairExecuteApply,
+  repairExecutePlan,
+  repairExecuteReceipts,
   stageRepairPlan,
   startRepairScan,
 } from './native';
@@ -53,6 +61,9 @@ export function useRepair() {
   const [plan, setPlan] = useState<RepairPlan | null>(null);
   const [journal, setJournal] = useState<RepairJournalEntry[]>([]);
   const [report, setReport] = useState<RepairReport | null>(null);
+  const [executionPlan, setExecutionPlan] = useState<RepairExecutionPlan | null>(null);
+  const [execution, setExecution] = useState<RepairExecutionReceipt | null>(null);
+  const [executionBusy, setExecutionBusy] = useState(false);
   const [loading, setLoading] = useState(nativeAvailable);
   const [scanning, setScanning] = useState(false);
   const [cancelling, setCancelling] = useState(false);
@@ -300,6 +311,74 @@ export function useRepair() {
     }
   }, [nativeAvailable, showNotice]);
 
+  const applyExecutionPlan = useCallback(async (toolIds: RepairToolId[]) => {
+    if (!nativeAvailable) return null;
+    if (!toolIds.length) {
+      setActionError({ code: 'REPAIR_EXECUTE_PLAN_EMPTY', message: 'Select at least one repair tool first.' });
+      return null;
+    }
+    setExecutionBusy(true);
+    setActionError(null);
+    try {
+      const envelope = await repairExecutePlan(toolIds);
+      if (envelope?.data) {
+        setExecutionPlan(envelope.data);
+        setExecution(null);
+        showNotice(`Execution plan staged: ${envelope.data.total} fixed repair command(s). Review and approve to run.`);
+        return envelope.data;
+      }
+      return null;
+    } catch (error) {
+      setActionError(toActionError(error, 'REPAIR_EXECUTE_PLAN_FAILED', 'The repair execution plan could not be staged.'));
+      return null;
+    } finally {
+      if (mounted.current) setExecutionBusy(false);
+    }
+  }, [nativeAvailable, showNotice]);
+
+  const executePlan = useCallback(async (planId: string, planHash: string) => {
+    if (!nativeAvailable) return null;
+    setExecutionBusy(true);
+    setActionError(null);
+    try {
+      const envelope = await repairExecuteApply({ planId, planHash, approved: true });
+      if (envelope?.data) {
+        setExecution(envelope.data);
+        await refreshJournal();
+        showNotice(envelope.data.status === 'completed'
+          ? 'All approved repair commands completed with read-only verification.'
+          : `Repair execution finished with status: ${envelope.data.status}.`);
+        return envelope.data;
+      }
+      return null;
+    } catch (error) {
+      setActionError(toActionError(error, 'REPAIR_EXECUTE_FAILED', 'The approved repair plan could not be executed.'));
+      return null;
+    } finally {
+      if (mounted.current) setExecutionBusy(false);
+    }
+  }, [nativeAvailable, refreshJournal, showNotice]);
+
+  const refreshExecutionReceipts = useCallback(async () => {
+    if (!nativeAvailable) return null;
+    try {
+      const envelope = await repairExecuteReceipts();
+      if (envelope?.data?.items?.length) {
+        setExecution(envelope.data.items[0]);
+      }
+      return envelope?.data || null;
+    } catch (error) {
+      setActionError(toActionError(error, 'REPAIR_RECEIPTS_FAILED', 'The protected repair receipts could not be read.'));
+      return null;
+    }
+  }, [nativeAvailable]);
+
+  const clearExecution = useCallback(() => {
+    setExecutionPlan(null);
+    setExecution(null);
+    setActionError(null);
+  }, []);
+
   const clearError = useCallback(() => setActionError(null), []);
   const clearNotice = useCallback(() => setNotice(null), []);
   const clearPlan = useCallback(() => setPlan(null), []);
@@ -329,7 +408,14 @@ export function useRepair() {
     clearError,
     clearNotice,
     clearPlan,
+    clearExecution,
     showNotice,
+    applyExecutionPlan,
+    executePlan,
+    refreshExecutionReceipts,
+    executionPlan,
+    execution,
+    executionBusy,
   };
 }
 
